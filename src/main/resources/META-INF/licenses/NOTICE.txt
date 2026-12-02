@@ -1,0 +1,4 @@
+EmberBridge includes org.glavo:pack200:0.3.0, Glavo's pure Java port of OpenJDK Pack200.
+License: GPL version 2 with the Classpath Exception (see pack200-LICENSE).
+Unmodified corresponding source: pack200-0.3.0-sources.jar in this directory.
+Upstream: https://github.com/Glavo/pack200

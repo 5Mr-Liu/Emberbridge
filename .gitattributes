@@ -1,0 +1,10 @@
+* text=auto
+*.md text eol=lf
+*.java text eol=lf
+*.kts text eol=lf
+*.py text eol=lf
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.jar binary
+/src/main/resources/META-INF/licenses/NOTICE.txt text eol=lf
+/src/main/resources/META-INF/licenses/pack200-LICENSE text eol=lf

@@ -1,0 +1,29 @@
+.gradle/
+build/
+run/
+*.class
+
+# Local IDE and machine settings
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+__pycache__/
+.venv/
+local.properties
+.env
+.env.*
+*.jks
+*.p12
+*.key
+
+# Local game installations, saves and diagnostics
+.minecraft/
+mods/
+saves/
+logs/
+crash-reports/
+*.log
+*.hprof
+/docs/evidence/
