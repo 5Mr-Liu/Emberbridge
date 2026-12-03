@@ -20,13 +20,16 @@ public final class ForgePatches implements ClassFileTransformer {
     @Override
     public byte[] transform(Module module, ClassLoader loader, String name, Class<?> current,
                             ProtectionDomain domain, byte[] bytes) {
-        if (name == null || loader == null) return null;
+        if (name == null || loader == null || (loader != launchLoader && loader.getClass().getClassLoader() != launchLoader)) {
+            return null;
+        }
         String reflectPackage = switch (name) {
-            case "com/cleanroommc/configanytime/ConfigAnytime", "mirror/normalasm/NormalReflector" -> "java.lang";
+            case "com/cleanroommc/configanytime/ConfigAnytime", "mirror/normalasm/NormalReflector",
+                    "net/ilexiconn/llibrary/server/asm/writer/ClassHierarchy" -> "java.lang";
             case "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory" -> "java.text";
             default -> null;
         };
-        if (reflectPackage != null && (loader == launchLoader || loader.getClass().getClassLoader() == launchLoader)) {
+        if (reflectPackage != null) {
             emberbridge.agent.EmberAgent.instrumentation.redefineModule(Object.class.getModule(), java.util.Set.of(),
                     java.util.Map.of(), java.util.Map.of(reflectPackage, java.util.Set.of(module)), java.util.Set.of(), java.util.Map.of());
         }
@@ -104,7 +107,9 @@ public final class ForgePatches implements ClassFileTransformer {
             case "com/github/alexthe666/rats/client/ClientProxy" -> body("postInit", modifiersLookup());
             case "net/daveyx0/multimob/client/renderer/MMRenderManager" -> body("init", modifiersLookup());
             case "net/daveyx0/summoner/client/RenderManagerSummon" -> body("addRenderLayers", modifiersLookup());
-            case "com/yourmod/aw2fix/client/TestudoModels" -> body("install", modifiersLookup().andThen(LegacyMods::testudoWrite));
+            case "com/yourmod/aw2fix/client/TestudoModels" -> body("install", modifiersLookup().andThen(LegacyMods::writeAfterModifierEdit));
+            case "com/tmtravlr/potioncore/PotionCoreEffects" ->
+                    body("replaceVanillaSaturation", modifiersLookup().andThen(LegacyMods::writeAfterModifierEdit));
             case "com/github/alexthe666/iceandfire/event/EventNewMenu" -> body("openMainMenu",
                     CodeTransform.ofStateful(MixinBooterPatch.SkipFinalModifierEdit::new).andThen(LegacyMods::setField));
             case "pl/asie/foamfix/client/deduplicator/Deduplicator" -> body("shouldCheckClass", new CodeTransform() {
@@ -150,11 +155,18 @@ public final class ForgePatches implements ClassFileTransformer {
                     dedicated ? body("func_71240_o", ForgePatches::dedicatedExit) : null;
             default -> null;
         };
-        if (patch == null || (loader != launchLoader && loader.getClass().getClassLoader() != launchLoader)) return null;
+        boolean checkUuid = LegacyUuidConstants.mightApply(bytes);
+        if (patch == null && !checkUuid) return null;
         try {
             ClassFile cf = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
                     ClassHierarchyResolver.ofResourceParsing(loader).orElse(ClassHierarchyResolver.ofClassLoading(loader))));
-            byte[] result = cf.transformClass(cf.parse(bytes), patch);
+            ClassModel model = cf.parse(bytes);
+            if (checkUuid) {
+                ClassTransform uuid = LegacyUuidConstants.findPatch(model);
+                if (uuid != null) patch = patch == null ? uuid : uuid.andThen(patch);
+            }
+            if (patch == null) return null;
+            byte[] result = cf.transformClass(model, patch);
             System.out.println("[EmberBridge] adapted " + name + " via " + loader);
             return result;
         } catch (RuntimeException problem) {

@@ -7,7 +7,7 @@
 Place the EmberBridge JAR next to the installed Forge server JAR. From that directory, run the following with JDK 25.
 
 ```sh
-java -jar emberbridge-0.1.5.jar server
+java -jar emberbridge-0.2.jar server
 ```
 
 入口默认使用 `nogui`。如果当前目录已有 `classpath.txt`，会采用其中的顺序。否则会读取 Forge JAR 清单里的依赖和 Minecraft 服务端 JAR 路径。首次启动按 Minecraft 提示处理 EULA，控制台出现 `Done` 后可连接，输入 `stop` 保存并关闭。
@@ -22,7 +22,7 @@ For standalone clients or servers with an external library directory, use Python
 
 ```powershell
 $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
-$bridge = 'D:/Games/EmberBridge/emberbridge-0.1.5.jar'
+$bridge = 'D:/Games/EmberBridge/emberbridge-0.2.jar'
 $libs = 'D:/Games/Minecraft/libraries'
 $forge = Join-Path $libs 'net/minecraftforge/forge/1.12.2-14.23.5.2864/forge-1.12.2-14.23.5.2864.jar'
 $assets = 'D:/Games/Minecraft/assets'

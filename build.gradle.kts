@@ -1,5 +1,5 @@
 plugins { java }
-version = "0.1.5"
+version = "0.2"
 repositories { mavenCentral() }
 dependencies { implementation("org.glavo:pack200:0.3.0") }
 java { sourceCompatibility = JavaVersion.VERSION_25 }

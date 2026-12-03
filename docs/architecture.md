@@ -42,3 +42,4 @@ Forge 注册表的静态终值引用在写入前先初始化其声明类，避�
 - `verification/prepare.py` 从现有游戏安装生成分端 classpath 清单，提取客户端 natives。
 - `verification/compare_pack.py`、`Unpack.java` 和 `ForgeProbe.java` 分别用于 Java 8 解包对照及实际游戏类加载器、枚举扩展验证。验收工具独立于分发 JAR。
 - 0.1.5 的整合包适配见[发行说明](releases/v0.1.5.md)。
+- 0.2 的 UUID 常量适配范围和实测结果见[发行说明](releases/v0.2.md)。

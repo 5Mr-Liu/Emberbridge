@@ -28,10 +28,10 @@ final class LegacyMods {
         }
     }
 
-    static void testudoWrite(CodeBuilder code, CodeElement e) {
+    static void writeAfterModifierEdit(CodeBuilder code, CodeElement e) {
         if (e instanceof InvokeInstruction i && i.owner().asInternalName().equals("java/lang/reflect/Field")
                 && i.name().equalsString("setInt")) {
-            // Discard the obsolete modifier write inside the loop over model fields.
+            // Drop the obsolete Field.modifiers write. setField handles the actual assignment below.
             code.pop2().pop();
         } else setField(code, e);
     }
