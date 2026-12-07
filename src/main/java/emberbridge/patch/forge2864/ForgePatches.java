@@ -6,11 +6,17 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.instrument.ClassFileTransformer;
 import java.security.ProtectionDomain;
+import java.util.Map;
+import java.util.Set;
 
 public final class ForgePatches implements ClassFileTransformer {
     private final ClassLoader launchLoader;
 
     private final boolean dedicated;
+    private final boolean stateTableBuild = Boolean.parseBoolean(System.getProperty("emberbridge.stateTableBuild", "true"));
+    private final boolean sharedStates = Boolean.parseBoolean(System.getProperty("emberbridge.sharedStates", "true"));
+    private final boolean batchResources = Boolean.parseBoolean(System.getProperty("emberbridge.batchResources", "true"));
+    private final boolean listenerCache = Boolean.parseBoolean(System.getProperty("emberbridge.listenerCache", "true"));
 
     public ForgePatches(ClassLoader launchLoader, boolean dedicated) {
         this.launchLoader = launchLoader;
@@ -23,15 +29,16 @@ public final class ForgePatches implements ClassFileTransformer {
         if (name == null || loader == null || (loader != launchLoader && loader.getClass().getClassLoader() != launchLoader)) {
             return null;
         }
-        String reflectPackage = switch (name) {
-            case "com/cleanroommc/configanytime/ConfigAnytime", "mirror/normalasm/NormalReflector",
-                    "net/ilexiconn/llibrary/server/asm/writer/ClassHierarchy" -> "java.lang";
-            case "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory" -> "java.text";
+        Map<String, Set<Module>> opens = switch (name) {
+            case "mirror/normalasm/NormalReflector" -> Map.of("java.lang", Set.of(module), "java.security", Set.of(module));
+            case "com/cleanroommc/configanytime/ConfigAnytime",
+                    "net/ilexiconn/llibrary/server/asm/writer/ClassHierarchy" -> Map.of("java.lang", Set.of(module));
+            case "com/google/gson/internal/bind/ReflectiveTypeAdapterFactory" -> Map.of("java.text", Set.of(module));
             default -> null;
         };
-        if (reflectPackage != null) {
-            emberbridge.agent.EmberAgent.instrumentation.redefineModule(Object.class.getModule(), java.util.Set.of(),
-                    java.util.Map.of(), java.util.Map.of(reflectPackage, java.util.Set.of(module)), java.util.Set.of(), java.util.Map.of());
+        if (opens != null) {
+            emberbridge.agent.EmberAgent.instrumentation.redefineModule(Object.class.getModule(), Set.of(),
+                    Map.of(), opens, Set.of(), Map.of());
         }
         ClassTransform patch = switch (name) {
             case "com/pg85/otg/generator/biome/layers/LayerFromImage$Image" -> body("sha256", (c, e) -> {
@@ -42,6 +49,10 @@ public final class ForgePatches implements ClassFileTransformer {
                             .invokevirtual(hex, "formatHex", MethodTypeDesc.ofDescriptor("([B)Ljava/lang/String;"));
                 } else c.with(e);
             });
+            case "com/pg85/otg/forge/events/client/ClientFogHandler" ->
+                    ClassTransform.transformingMethodBodies(m -> m.methodName().equalsString("getBiomeConfig")
+                            && m.methodType().equalsString("(Lcom/pg85/otg/forge/world/ForgeWorld;IILnet/minecraft/util/math/BlockPos$MutableBlockPos;Z[Lcom/pg85/otg/configuration/biome/BiomeConfig;)Lcom/pg85/otg/configuration/biome/BiomeConfig;"),
+                            DregoraPatches::clientFogBiome);
             case "com/fantasticsource/tools/ReflectionTool" -> (builder, e) -> {
                 if (e instanceof MethodModel m && m.methodName().equalsString("getField")) {
                     builder.transformMethod(m, MethodTransform.transformingCode(
@@ -90,6 +101,21 @@ public final class ForgePatches implements ClassFileTransformer {
                     ? body("<init>", ForgePatches::applicationClasspath) : null;
             case "net/minecraft/launchwrapper/LaunchClassLoader" ->
                     body("<init>", ForgePatches::delegateBridge);
+            case "net/minecraft/block/state/BlockStateContainer$StateImplementation" ->
+                    stateTableBuild ? StateTableBuild.PATCH : null;
+            case "mezz/jei/plugins/vanilla/anvil/AnvilRecipeMaker" -> JeiAnvil::apply;
+            case "net/minecraft/client/renderer/texture/TextureAtlasSprite" -> batchResources ? AtlasBatches.SPRITES : null;
+            case "net/minecraftforge/client/model/ModelLoader" -> batchResources ? AtlasBatches.MODELS : null;
+            case "net/minecraft/client/renderer/texture/TextureMap", "net/minecraftforge/client/model/ItemLayerModel",
+                    "net/minecraft/client/renderer/block/model/ItemModelGenerator" -> batchResources ? AtlasBatches.READERS : null;
+            case "net/minecraft/block/state/BlockStateContainer" -> sharedStates ? body("<init>", (c, e) -> {
+                if (e instanceof FieldInstruction f && f.opcode() == Opcode.PUTFIELD && f.name().equalsString("field_177625_e")) {
+                    c.dup().ldc(ClassDesc.of("net.minecraft.block.state.BlockStateContainer$StateImplementation"))
+                            .invokestatic(ClassDesc.of("emberbridge.bridge.StateTables"), "compact",
+                                    MethodTypeDesc.ofDescriptor("(Ljava/util/List;Ljava/lang/Class;)V"));
+                }
+                c.with(e);
+            }) : null;
             case "net/minecraftforge/fml/common/launcher/FMLTweaker" ->
                     body("<init>", CodeTransform.ofStateful(SecurityManagerInstall::new));
             case "thedarkcolour/futuremc/world/gen/feature/BeeNestGenerator" -> body("cannotGenerate", (c, e) -> {
@@ -100,6 +126,8 @@ public final class ForgePatches implements ClassFileTransformer {
             });
             case "net/minecraftforge/fml/common/eventhandler/ASMEventHandler" ->
                     body("createWrapper", CodeTransform.ofStateful(LegacyMods.EventWrapper::new));
+            case "net/minecraftforge/fml/common/eventhandler/ListenerList$ListenerListInst" ->
+                    listenerCache ? ListenerCache::apply : null;
             case "com/github/alexthe666/iceandfire/entity/EntitySnowVillager" ->
                     ClassTransform.transformingMethodBodies(m -> m.methodName().equalsString("BABY") || m.methodName().equalsString("PROFFESSION"),
                             CodeTransform.ofStateful(MixinBooterPatch.SkipFinalModifierEdit::new));

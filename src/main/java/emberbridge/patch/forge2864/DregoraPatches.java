@@ -7,6 +7,27 @@ import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 
 final class DregoraPatches {
+    // OTG's ForgeWorld can wrap the integrated server world. Fog is queried on the render thread.
+    static void clientFogBiome(CodeBuilder code, CodeElement element) {
+        if (!(element instanceof InvokeInstruction call) || !call.name().equalsString("getBiomeFromChunk")
+                || !call.owner().asInternalName().equals("com/pg85/otg/forge/world/ForgeWorld")) {
+            code.with(element);
+            return;
+        }
+        ClassDesc minecraft = ClassDesc.of("net.minecraft.client.Minecraft");
+        ClassDesc world = ClassDesc.of("net.minecraft.client.multiplayer.WorldClient");
+        ClassDesc pos = ClassDesc.of("net.minecraft.util.math.BlockPos");
+        ClassDesc biome = ClassDesc.of("net.minecraft.world.biome.Biome");
+        Label unloaded = code.newLabel();
+        Label done = code.newLabel();
+        // Slot 4 is OTG's current mutable sample position, already set to the requested X/Z.
+        code.pop2().pop().invokestatic(minecraft, "func_71410_x", MethodTypeDesc.of(minecraft))
+                .getfield(minecraft, "field_71441_e", world).dup().aload(4)
+                .invokevirtual(world, "func_175667_e", MethodTypeDesc.of(java.lang.constant.ConstantDescs.CD_boolean, pos))
+                .ifeq(unloaded).aload(4).invokevirtual(world, "func_180494_b", MethodTypeDesc.of(biome, pos))
+                .goto_(done).labelBinding(unloaded).pop().aconst_null().labelBinding(done);
+    }
+
     static final class ModDirectorLookup implements CodeTransform {
         private boolean append;
         public void accept(CodeBuilder c, CodeElement e) {

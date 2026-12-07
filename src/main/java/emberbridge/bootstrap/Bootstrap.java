@@ -1,7 +1,6 @@
 package emberbridge.bootstrap;
 
 import emberbridge.agent.EmberAgent;
-import emberbridge.patch.forge2864.ForgePatches;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -30,7 +29,7 @@ public final class Bootstrap {
             }
         }
         LaunchPathLoader loader = new LaunchPathLoader(urls.toArray(URL[]::new));
-        EmberAgent.instrumentation.addTransformer(new ForgePatches(loader, args[0].equals("server")));
+        EmberAgent.install(loader, args[0].equals("server"));
         System.out.printf("[EmberBridge] %s java=%s arch=%s home=%s%n", args[0],
                 Runtime.version(), System.getProperty("os.arch"), System.getProperty("java.home"));
         List<String> gameArgs = new ArrayList<>();
